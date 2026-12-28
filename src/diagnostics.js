@@ -243,7 +243,7 @@ function analyze(text, start, end, diags, context) {
           minimum: fixed.filter(arg => arg.default === undefined).length,
           maximum: variadic ? Infinity : fixed.length
         }, 'wrong-proc-args', diags);
-      } else if (!possibleProc) {
+      } else if (!possibleProc && !(context.projectCommands && context.projectCommands.has(name.replace(/^::/, '')))) {
         const command = name.replace(/^::/, '');
         const subcommands = builtins.ensembles[command];
         const subcommand = lit(words[1]);

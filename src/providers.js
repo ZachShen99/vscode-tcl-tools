@@ -191,7 +191,8 @@ function activateProviders(context, log) {
     if (!cfg().get('diagnostics.enabled', true)) { diagnostics.delete(doc.uri); return; }
     const text = doc.getText();
     const scan = index.scanOf(doc.uri) || core.scanDocument(text);
-    diagnostics.set(doc.uri, diagnose(text, { scan, definitions: index.procDefinitions(doc.uri), undefinedCommands: undefinedChecker(doc, scan) }).map(d => {
+    diagnostics.set(doc.uri, diagnose(text, { scan, definitions: index.procDefinitions(doc.uri), undefinedCommands: undefinedChecker(doc, scan),
+      projectCommands: new Set(Object.keys(resolveFor(doc).commands)) }).map(d => {
       const range = new vscode.Range(doc.positionAt(d.start), doc.positionAt(d.end));
       const diag = new vscode.Diagnostic(range, d.message,
         d.severity === 'error' ? vscode.DiagnosticSeverity.Error : vscode.DiagnosticSeverity.Warning);

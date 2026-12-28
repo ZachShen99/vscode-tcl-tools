@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Spaces, semicolons and quotes inside `$name(index)` no longer split the word, as in Tcl: `set x $a(b c)` was reported as "Wrong number of arguments". The same holds for `$(expression)`, the expression shorthand of Jim Tcl and other dialects.
+- A built-in command described in the project configuration (`commands`, or those of a matching host) is no longer checked against the built-in subcommands and argument counts: a host tool may have its own `clock` or `file`.
 
 ## 0.7.0 - 2026-10-27
 
