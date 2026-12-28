@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Spaces, semicolons and quotes inside `$name(index)` no longer split the word, as in Tcl: `set x $a(b c)` was reported as "Wrong number of arguments". The same holds for `$(expression)`, the expression shorthand of Jim Tcl and other dialects.
+
 ## 0.7.0 - 2026-10-27
 
 - **Getting-started walkthrough**: an 8-step tour, shown in English or Chinese according to VS Code's display language (the Chinese text lives in `*.nls.zh.md` and `package.nls.zh-cn.json`; command titles are localized too, and the sample file and first-run hint follow `tcl.docLanguage` / the display language) (interpreter, environment check, a sample file, running, tests, debugging, host commands, next steps), opened by `Tcl: Get Started (Walkthrough)` or from the Welcome page, plus `Tcl: Open Sample File`. A single dismissible hint offers it the first time the extension activates and is never shown again. The sample is copied to the extension's storage so your edits are kept.

@@ -4,6 +4,7 @@
 // control commands, and reports: unmatched braces/quotes/brackets, stray "}" and misplaced
 // "else", and unbraced expressions (performance + double-substitution hazards).
 const { matchBrace, builtins, builtinEntry, tokenizeSig } = require('./core');
+const { matchParen } = require('./scanner');
 const tclSymbols = require('./symbols');
 
 const isWs = c => c === ' ' || c === '\t' || c === '\r' || c === '\n';
@@ -87,7 +88,8 @@ function scanWord(text, i, end, diags) {
           break;
         }
         j = m + 1;
-      } else j++;
+      } else if (text[j] === '$') j = Math.max(matchParen(text, j, end), j) + 1;
+      else j++;
     }
     if (j >= end) {
       if (!reported) diags.push(err(i, i + 1, 'Unmatched quote: the closing " is missing', 'unmatched-quote'));
@@ -121,6 +123,7 @@ function scanWord(text, i, end, diags) {
       const m = text.indexOf('}', j + 2);
       if (m >= 0 && m < end) { j = m + 1; continue; }
     }
+    if (ch === '$') j = Math.max(matchParen(text, j, end), j);
     j++;
   }
   return { kind: 'bare', start: i, end: j, next: j };
