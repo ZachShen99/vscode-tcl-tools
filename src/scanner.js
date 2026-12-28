@@ -24,6 +24,55 @@ function matchBrace(text, open, end) {
   return -1;
 }
 
+/**
+ * Index of the ')' that ends the substitution `$name(index)` or `$(expression)` whose '$' is at `i`; negative when
+ * there is no such substitution (-1) or it does not end before `end` (-2). Tcl reads it up to that parenthesis, so
+ * spaces, newlines, semicolons and quotes inside do not end the word: `set x $a(b c)` has three words.
+ *
+ * An array index ends at the first ')' outside a nested substitution. After a bare `$(` nested parentheses are
+ * balanced instead: Jim Tcl and other dialects read an expression there, `$(($a + 1) * 2)`.
+ */
+function matchParen(text, i, end) {
+  const name = /(?:\w|::)*\(/y;
+  name.lastIndex = i + 1;
+  const m = name.exec(text);
+  if (!m || name.lastIndex > end) return -1;
+  const expression = m[0] === '(';
+  let depth = 1;
+  for (let j = name.lastIndex; j < end; j++) {
+    const c = text[j];
+    if (c === '\\') j++;
+    else if (c === '[') {
+      j = matchSquare(text, j, end);
+      if (j < 0) return -2;
+    } else if (c === '$') {
+      const close = matchParen(text, j, end);
+      if (close === -2) return -2;           // not read again for the outer one: that would double with every level
+      if (close >= 0) j = close;
+    } else if (expression && c === '{') {
+      j = matchBrace(text, j, end);
+      if (j < 0) return -2;
+    } else if (expression && c === '(') depth++;
+    else if (c === ')' && --depth === 0) return j;
+  }
+  return -2;
+}
+
+/** Index of the ']' matching the '[' at `open` (braces inside are skipped), or -1. */
+function matchSquare(text, open, end) {
+  let d = 0;
+  for (let i = open; i < end; i++) {
+    const c = text[i];
+    if (c === '\\') i++;
+    else if (c === '{') {
+      i = matchBrace(text, i, end);
+      if (i < 0) return -1;
+    } else if (c === '[') d++;
+    else if (c === ']' && --d === 0) return i;
+  }
+  return -1;
+}
+
 // Commands whose braced words are never scripts (except where bodyKinds says otherwise).
 const DATA_COMMANDS = new Set(['set', 'variable', 'global', 'upvar', 'append', 'lappend', 'list', 'puts', 'return',
   'array', 'string', 'lindex', 'lrange', 'llength', 'lreplace', 'linsert', 'lset', 'lrepeat', 'lreverse', 'concat',
@@ -131,6 +180,7 @@ function parseScript(text, i, end, out, mode) {
         while (i < end && text[i] !== '"') {
           if (text[i] === '\\') i += 2;
           else if (text[i] === '[') { i = parseScript(text, i + 1, end, out, 'bracket') + 1; }
+          else if (text[i] === '$') { i = skipVariable(text, i, end, out); }
           else i++;
         }
         i = Math.min(i + 1, end);
@@ -142,6 +192,7 @@ function parseScript(text, i, end, out, mode) {
           if (bracket && ch === ']') break;
           if (ch === '\\') { if (text[i + 1] === '\n' || (text[i + 1] === '\r' && text[i + 2] === '\n')) break; i += 2; }
           else if (ch === '[') { i = parseScript(text, i + 1, end, out, 'bracket') + 1; }
+          else if (ch === '$') { i = skipVariable(text, i, end, out); }
           else i++;
         }
         words.push({ start: ws, end: Math.min(i, end), type: 'bare' });
@@ -190,6 +241,14 @@ function switchBodies(text, w, out) {
   });
 }
 
+// Past `$name(index)` or `$(expression)`, with the command substitutions inside scanned; past the '$' of anything else.
+function skipVariable(text, i, end, out) {
+  const close = matchParen(text, i, end);
+  if (close < 0) return i + 1;
+  exprBrackets(text, i + 1, close, out);
+  return close + 1;
+}
+
 // Brackets inside an expression brace are real command substitutions.
 function exprBrackets(text, i, end, out) {
   while (i < end) {
@@ -215,4 +274,4 @@ const wordText = (text, w) => {
   return s;
 };
 
-module.exports = { scanCommands, wordText, matchBrace };
+module.exports = { scanCommands, wordText, matchBrace, matchParen };

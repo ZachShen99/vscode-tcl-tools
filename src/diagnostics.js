@@ -4,6 +4,7 @@
 // control commands, and reports: unmatched braces/quotes/brackets, stray "}" and misplaced
 // "else", and unbraced expressions (performance + double-substitution hazards).
 const { matchBrace, builtins, builtinEntry, tokenizeSig } = require('./core');
+const { matchParen } = require('./scanner');
 const tclSymbols = require('./symbols');
 
 const isWs = c => c === ' ' || c === '\t' || c === '\r' || c === '\n';
@@ -87,7 +88,8 @@ function scanWord(text, i, end, diags) {
           break;
         }
         j = m + 1;
-      } else j++;
+      } else if (text[j] === '$') j = Math.max(matchParen(text, j, end), j) + 1;
+      else j++;
     }
     if (j >= end) {
       if (!reported) diags.push(err(i, i + 1, 'Unmatched quote: the closing " is missing', 'unmatched-quote'));
@@ -121,6 +123,7 @@ function scanWord(text, i, end, diags) {
       const m = text.indexOf('}', j + 2);
       if (m >= 0 && m < end) { j = m + 1; continue; }
     }
+    if (ch === '$') j = Math.max(matchParen(text, j, end), j);
     j++;
   }
   return { kind: 'bare', start: i, end: j, next: j };
@@ -240,7 +243,7 @@ function analyze(text, start, end, diags, context) {
           minimum: fixed.filter(arg => arg.default === undefined).length,
           maximum: variadic ? Infinity : fixed.length
         }, 'wrong-proc-args', diags);
-      } else if (!possibleProc) {
+      } else if (!possibleProc && !(context.projectCommands && context.projectCommands.has(name.replace(/^::/, '')))) {
         const command = name.replace(/^::/, '');
         const subcommands = builtins.ensembles[command];
         const subcommand = lit(words[1]);
